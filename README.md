@@ -103,9 +103,16 @@ To have every change confirmed in the app, start Lemon Studio with `--control-le
 | Project | `set_tempo`, `set_time_signature`, `set_project_settings`, `save_project`, `render_project` |
 | Transport, view | `play`, `pause`, `stop`, `transport_status`, `select` (show a pattern and channel in the piano roll) |
 | Undo, raw | `undo`, `redo`, `apply_commands`, `propose_commands` |
+| Plugin control extensions | `lemon_plugin_capabilities`, `lemon_plugin_params`, `lemon_plugin_params_set`, `lemon_plugin_operation_status`, `lemon_plugin_state_save`, `lemon_plugin_state_load` |
 
 Positions and lengths are in beats by default (`unit="ticks"` for raw ticks). Note keys are MIDI numbers, 60 =
 middle C.
+
+The extension tools require a matching host implementation. Start with capability discovery; an older
+host returns `CAPABILITY_UNAVAILABLE` while the legacy tools remain available. See
+[plugin/Kontakt control](docs/PLUGIN_CONTROL.md)
+for the exact supported surface, queued edit/readback semantics, and trusted output directory setup.
+This does not provide arbitrary control of hidden Kontakt widgets or protected library scripts.
 
 
 ## Lemon Studio changes
@@ -125,13 +132,15 @@ upstream.
 
 ## Not yet
 
-What Lemon Studio's control plane doesn't offer yet: automation clips, markers, presets, channel envelopes, note
+What the original control plane doesn't offer: automation clips, markers, channel envelopes, note
 fields beyond key/velocity/pan, rendering the open project without saving it first, and pushed change events (the
 `get_changes` tool polls).
 
 Found while using it:
 
-- **No presets.** Instrument sounds are picked by hand in each plugin's window.
+- **Plugin-internal choices.** The extensions can capture/recall whole plugin states and edit exposed host
+  parameters. Unexposed internal preset browsers, kit selectors and protected scripts still need a supported
+  plugin interface or an initial manual selection.
 
 ## Development
 
@@ -139,6 +148,18 @@ Found while using it:
 Lemon Studio change in detail, how the server is built, known gaps, and next steps.
 
 ## Tests
+
+Synthetic bridge tests do not need Lemon Studio, licensed plugins or user audio:
+
+```bash
+PYTHONPATH=src .venv/bin/python -m pytest -q
+```
+
+The stdio integration test uses a temporary local socket and an in-memory synthetic host. If a restricted
+test environment prohibits socket creation, run that test in an environment allowing local UNIX sockets.
+[Read-only discovery evaluations](docs/CONTROL_EVALUATIONS.xml) use tool schemas/descriptions only.
+
+Optional real-host tests:
 
 ```bash
 LEMON_STUDIO_BIN=/path/to/lemonstudio .venv/bin/pytest -v
