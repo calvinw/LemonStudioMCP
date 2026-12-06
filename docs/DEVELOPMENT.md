@@ -8,6 +8,7 @@ How LemonStudioMCP and its Lemon Studio changes are put together, where each pie
 |---|---|---|
 | [calvinw/LemonStudioMCP](https://github.com/calvinw/LemonStudioMCP) | `main` | This MCP server |
 | [calvinw/Lemon-Studio](https://github.com/calvinw/Lemon-Studio) (fork of [ItsAlphaNeon/Lemon-Studio](https://github.com/ItsAlphaNeon/Lemon-Studio)) | `control-plane-transport` | The Lemon Studio changes this server needs (commit `ad065b7b`) |
+| [chloyka/Lemon-Studio](https://github.com/chloyka/Lemon-Studio) (fork of [ItsAlphaNeon/Lemon-Studio](https://github.com/ItsAlphaNeon/Lemon-Studio)) | `feat/kontakt-mcp-control` | The guarded plugin control the plugin tools need; see [PLUGIN_CONTROL.md](PLUGIN_CONTROL.md) |
 
 The fork's `main` is left identical to upstream, so the change stays one branch that can later be offered upstream as a
 pull request. **No pull request has been opened.**

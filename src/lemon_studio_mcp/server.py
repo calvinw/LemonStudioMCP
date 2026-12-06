@@ -8,11 +8,9 @@ Run with:
 from __future__ import annotations
 
 import argparse
-import logging
 import os
 import shutil
 import subprocess
-import sys
 import time
 from pathlib import Path
 from typing import Any, Literal
@@ -20,10 +18,9 @@ from typing import Any, Literal
 from mcp.server.mcpserver import MCPServer
 
 from .client import LemonClient, LemonError, socket_path
+from .plugin_control import register_plugin_tools
 
-logging.basicConfig(level=os.environ.get("LEMON_MCP_LOG_LEVEL", "INFO").upper(), stream=sys.stderr,
-                    format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-log = logging.getLogger("lemon_studio_mcp")
+from .safe_diagnostics import install, record
 
 client = LemonClient(name=os.environ.get("LEMON_CLIENT_NAME", "Claude"))
 
@@ -45,9 +42,14 @@ How the project works:
 - The piano roll shows ONE channel in the CURRENT pattern. After writing notes the user should look at, call
   select(pattern=..., channel=..., piano_roll=True) so they are on screen (it also scrolls to them). Use select, not
   play/stop, to change the current pattern.
-- Every edit tool is one undo step named after this client; the user can undo it with Cmd+Z. apply_commands runs
-  several raw commands as one step, all or nothing.
-If a call says Lemon Studio is not listening, call lemon_launch.
+- Project edits create undo steps named after this client. File writes, exports and editor-window actions
+  are not undoable. apply_commands groups project commands into one transaction; a native plugin can reject
+  part of a parameter batch, so inspect its operation status and controller readback before continuing.
+- For Kontakt and other plugins, discover lemon_plugin_capabilities, then use bounded lemon_plugin_params
+  while stopped. Guard edits with plugin_uid/instance; query operation status and read controller values after
+  applying. A queued/applied operation does not verify sound. Hidden library controls may be unavailable.
+- Plugin state files require a trusted --control-write-root configured at host startup.
+If a call returns LEMON_NOT_CONNECTED, call lemon_launch.
 """
 
 
@@ -80,13 +82,14 @@ def _binary() -> str | None:
 
 def build_app() -> MCPServer:
     mcp = MCPServer("lemon-studio", instructions=INSTRUCTIONS)
+    register_plugin_tools(mcp, client)
 
     # ---- connection -----------------------------------------------------------------------------------------
     @mcp.tool()
     def lemon_launch(project: str | None = None, headless: bool = False) -> dict:
         """Start Lemon Studio listening on the control socket (does nothing if it already is).
 
-        project: an .flp file to open. headless: run with no window (--serve) instead of the app with its window.
+        project: an .flp file to open. headless: edit and render without a window (--serve); playback and UI selection require the GUI.
         """
         if client.connected():
             return {"running": True, "already": True, "socket": client.where}
@@ -99,20 +102,29 @@ def build_app() -> MCPServer:
         args = [exe, "--serve" if headless else "--control", path]
         if project:
             args.append(str(Path(project).expanduser()))
-        log_path = Path(os.environ.get("TMPDIR", "/tmp")) / "lemon-studio-mcp-app.log"
-        with open(log_path, "ab") as out:
-            subprocess.Popen(args, stdout=out, stderr=out, stdin=subprocess.DEVNULL, start_new_session=True)
-        deadline = time.time() + 45
-        while time.time() < deadline:
-            time.sleep(0.5)
+        record("LAUNCH_START")
+        proc = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, start_new_session=True)
+        deadline = time.monotonic() + 60
+        while time.monotonic() < deadline:
+            if proc.poll() is not None:
+                record("PROCESS_EXIT", proc.returncode)
+                raise LemonError("APP_EXITED_DURING_STARTUP")
             if client.connected():
-                return {"running": True, "socket": path, "log": str(log_path)}
-        raise LemonError(f"Lemon Studio did not start listening at {path} within 45 s; see {log_path}")
+                record("LAUNCH_READY")
+                return {"running": True, "socket": path}
+            time.sleep(0.5)
+        record("LAUNCH_FAILED")
+        raise LemonError("APP_STARTUP_TIMEOUT")
 
     @mcp.tool()
     def lemon_status() -> dict:
         """Whether Lemon Studio is connected, the app's version, this client's permission level, and the transport."""
-        transport = client.call("transport")
+        try:
+            transport = client.call("transport")
+        except LemonError as e:
+            if e.code != -32601:
+                raise
+            transport = {"available": False, "reason": "TRANSPORT_UNAVAILABLE"}
         return {"socket": client.where, "hello": client.hello, "transport": transport}
 
     # ---- reading --------------------------------------------------------------------------------------------
@@ -140,7 +152,8 @@ def build_app() -> MCPServer:
 
     @mcp.tool()
     def get_plugin_params(owner: int) -> dict:
-        """The parameters (id, name, value 0..1, value text, ...) of the plugin playing channel id or effect slot id `owner`."""
+        """Legacy full parameter list. Prefer bounded lemon_plugin_params, especially for Kontakt.
+        Returns id, name, normalized value, display text, etc. Playback/export must be stopped."""
         return client.call("params", owner=owner)
 
     @mcp.tool()
@@ -315,7 +328,9 @@ def build_app() -> MCPServer:
 
     @mcp.tool()
     def set_plugin_param(owner: int, param: int, value: float) -> dict:
-        """Set parameter `param` (an id from get_plugin_params) of the plugin of channel or slot `owner` to `value` 0..1."""
+        """Legacy unguarded single edit. Prefer lemon_plugin_params_set with current plugin identity.
+        Set parameter ID of channel/slot owner to normalized value 0..1; this echoes the request,
+        not observed controller readback or verification of the sound."""
         _edit("Plugin parameter", {"op": "set_param", "owner": owner, "param": param, "value": value})
         return {"owner": owner, "param": param, "value": value}
 
@@ -422,8 +437,9 @@ def build_app() -> MCPServer:
     @mcp.tool()
     def render_project(project: str, out: str, seconds: float | None = None, rate: int | None = None,
                        builtin_only: bool = False) -> dict:
-        """Render a saved .flp project to an audio file (.wav), with no window and no audio device. Save the open
-        project first (save_project) to render what is in the app."""
+        """Render a saved .flp project in a separate headless process. Headless third-party plugin
+        support may differ from the GUI.
+        Save first to render the current edits. Successful process exit alone does not verify audio quality."""
         exe = _binary()
         if not exe:
             raise LemonError("Lemon Studio's binary was not found: set LEMON_STUDIO_BIN or put `lemonstudio` on PATH")
@@ -434,15 +450,23 @@ def build_app() -> MCPServer:
             args += ["--seconds", str(seconds)]
         if builtin_only:
             args.append("--builtin-only")
-        r = subprocess.run(args, capture_output=True, text=True, timeout=600)
+        record("RENDER_START")
+        try:
+            r = subprocess.run(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=600)
+        except (OSError, subprocess.TimeoutExpired):
+            record("RENDER_FAILED")
+            raise LemonError("RENDER_START_OR_TIMEOUT") from None
         if r.returncode != 0:
-            raise LemonError(f"render failed ({r.returncode}): {(r.stderr or r.stdout).strip()[-800:]}")
-        return {"out": str(Path(out).expanduser()), "output": (r.stdout + r.stderr).strip()[-800:]}
+            record("RENDER_FAILED", r.returncode)
+            raise LemonError("RENDER_PROCESS_FAILED")
+        record("RENDER_DONE")
+        return {"out": str(Path(out).expanduser()), "completed": True}
 
     return mcp
 
 
 def main() -> None:
+    install()
     parser = argparse.ArgumentParser(description="Lemon Studio MCP server")
     parser.add_argument("--transport", choices=["stdio", "http"], default="stdio")
     parser.add_argument("--host", default="127.0.0.1", help="host for HTTP (0.0.0.0 for a tunnel)")
