@@ -4,6 +4,8 @@ These tools require a Lemon host implementing `plugin_capabilities`, bounded `pa
 `plugin_params_set`, `plugin_operation_status`, `plugin_state_save` and `plugin_state_load`.
 The MCP wrapper does not add capabilities to an older host. Discovery fails with
 `CAPABILITY_UNAVAILABLE` when that host API is missing; legacy tools remain registered.
+`lemon_plugin_params` checks bounded-read capability before sending `params`, so it never
+falls back to an older host's unbounded enumeration. Each read pins the observed plugin identity.
 
 ## Supported surface
 
@@ -32,7 +34,8 @@ private and outside version control, diagnostics and review attachments.
    The default raw-index page is 64 entries; maximum 128. Filtering may produce an empty page while
    `next_offset` is non-null. Continue with that exact cursor and the same filters/identity.
    Pages populate the host's internal ID-to-index lookup for subsequent exact-ID reads and edits.
-   `refresh=true` clears that lookup after external metadata changes; read bounded pages again to
+   `refresh=true` clears that lookup after external metadata changes; it cannot be combined with
+   exact `ids`. Read bounded pages again to
    repopulate it. Uncached or stale exact IDs return `PARAM_INDEX_NOT_CACHED` without scanning the
    plugin's full metadata. Discover the relevant IDs again before deciding to repeat a read or edit.
    Values and returned metadata are fresh controller queries.
@@ -111,9 +114,27 @@ to change a Kontakt control blindly. Whole-state presets capture the selected li
 The shared RPC boundary emits fixed lifecycle codes only. It does not persist owner IDs, parameter names,
 values, request IDs, preset paths, plugin state, user audio, or exception payloads. Functional responses go
 to the requesting MCP client and are not diagnostic attachments. The bounded local diagnostics use the
-existing private writer; there is no automatic upload. Power loss, SIGKILL and OS crash reports are outside
+private writer; there is no automatic upload. Power loss, SIGKILL and OS crash reports are outside
 the coverage of these runtime events.
 
 Synthetic tests exercise schema bounds, raw-index pagination, identity propagation, queued-versus-observed
 responses, no mutation retry, safe failure codes and a real MCP stdio/socket round trip. They do not stand in
 for a real-plugin sound-quality test. No licensed states, libraries, project files or audio are test fixtures.
+
+
+The writer follows the host's `OPENSTUDIO_USER_DIR`, or the platform's per-user settings directory,
+with `LEMON_DIAGNOSTICS_DIR` as an absolute override. It keeps at most two 256 KiB event files
+(plus one bounded event per file), using a private directory and regular, single-link files. It never
+changes permissions on an existing directory or follows a log symlink. A non-private destination is
+refused. Filesystem logging is disabled when secure Unix no-follow, directory-relative opens are not
+available, including Windows; MCP operations still work. Windows persistent event capture is not
+implemented. Unix core dumps are disabled where the operating system permits it; OS crash reporters
+remain outside this boundary. Legacy diagnostic files from earlier versions are not migrated or
+removed automatically.
+
+Installing diagnostic hooks happens at server startup, not at module import. Hooks replace raw exception
+printing and application launch/render subprocess output is discarded instead of being persisted. The
+launcher no longer returns a log path. `render_project` returns `completed` on success and fixed failure
+codes rather than raw process output. `lemon_status` reports `TRANSPORT_UNAVAILABLE` when that method is
+missing; this does not prove the host is headless. Mutations are never automatically replayed after a lost
+connection, including a stale connection after a host restart; inspect state before deciding to retry.

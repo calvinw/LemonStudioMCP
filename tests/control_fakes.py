@@ -12,7 +12,9 @@ class FakeClient:
     def call(self, method, **params):
         params = {key: value for key, value in params.items() if value is not None}
         self.calls.append((method, params))
-        response = self.responses.get(method, {})
+        default = {"owner": 12, "plugin_uid": "vst3:synthetic", "instance": 7,
+                   "params_max_limit": 128, "value_source": "controller"} if method == "plugin_capabilities" else {}
+        response = self.responses.get(method, default)
         if isinstance(response, Exception):
             raise response
         if callable(response):

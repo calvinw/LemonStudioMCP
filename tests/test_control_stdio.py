@@ -48,7 +48,8 @@ def test_real_stdio_registration_and_socket_contract(tmp_path):
                         calls.append((method, params))
                         result = {
                             "hello": {"app": "Synthetic Lemon", "level": "edit"},
-                            "plugin_capabilities": {**identity, "parameter_count": 1024, "lua_bridge": False},
+                            "plugin_capabilities": {**identity, "parameter_count": 1024, "lua_bridge": False,
+                                                    "params_max_limit": 128, "value_source": "controller"},
                             "params": {**identity, "params": [{"id": 501, "value": 0.25, "text": "25%"}],
                                        "total": 1024, "next_offset": 64, "value_source": "controller"},
                             "plugin_params_set": {**identity, "status": "queued", "operation": operation,

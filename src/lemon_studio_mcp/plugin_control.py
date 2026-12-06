@@ -53,7 +53,7 @@ def register_plugin_tools(mcp: MCPServer, client: LemonClient) -> None:
         """Read a bounded page or exact IDs of observed plugin controller parameters.
 
         Playback/export must be stopped. Default page size is 64 (maximum 128).
-        ids cannot be combined with offset, limit, query or named_only; IDs must be unique.
+        ids cannot be combined with offset, limit, query, named_only or refresh=true; IDs must be unique.
         offset and next_offset are raw plugin parameter indices, not filtered-result counts.
         Continue with next_offset until null, keeping the same filters and identity guards.
         Read bounded pages first to discover the IDs needed for exact-ID reads and edits.
@@ -65,11 +65,24 @@ def register_plugin_tools(mcp: MCPServer, client: LemonClient) -> None:
         A controller value is an observation, not verification of the rendered sound.
         """
         if ids is not None:
-            if len(set(ids)) != len(ids) or any(v is not None for v in (offset, limit, query, named_only)):
+            if (len(set(ids)) != len(ids) or refresh is True
+                    or any(v is not None for v in (offset, limit, query, named_only))):
                 reject()
         else:
             offset = 0 if offset is None else offset
             limit = 64 if limit is None else limit
+        # Older hosts have an unbounded params method and silently ignore pagination/guards.
+        # Check support BEFORE calling it, and pin the observed instance between these two reads.
+        capability = await invoke(client, "plugin_capabilities", owner=owner,
+                                  plugin_uid=plugin_uid, instance=instance)
+        maximum = capability.get("params_max_limit")
+        if (type(maximum) is not int or not 1 <= maximum <= 128
+                or capability.get("value_source") != "controller"
+                or not isinstance(capability.get("plugin_uid"), str)
+                or type(capability.get("instance")) is not int):
+            reject("CAPABILITY_UNAVAILABLE")
+        plugin_uid = capability["plugin_uid"] if plugin_uid is None else plugin_uid
+        instance = capability["instance"] if instance is None else instance
         return await invoke(client, "params", owner=owner, ids=ids, offset=offset,
                             limit=limit, query=query, named_only=named_only, refresh=refresh,
                             plugin_uid=plugin_uid, instance=instance)

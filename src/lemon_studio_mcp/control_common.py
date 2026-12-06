@@ -25,22 +25,15 @@ EDIT = ToolAnnotations(read_only_hint=False, destructive_hint=True,
 
 # Exact tokens only; never include the remainder of a host/library message.
 ERROR_HELP = {
+    "CAPABILITY_UNAVAILABLE": "Use a host with the guarded plugin control extensions.",
     "BAD_PARAMS": "Check the tool schema and use current IDs from the host.",
     "PLUGIN_BUSY_PLAYBACK": "Stop playback and wait for any export to finish before querying the plugin.",
     "PLUGIN_BUSY": "Wait until the plugin is idle, then read its status before sending another edit.",
     "PLUGIN_NOT_FOUND": "Refresh the project and select an existing plugin owner.",
-    "PLUGIN_IDENTITY_CHANGED": "Read plugin capabilities again before editing the replacement instance.",
     "PLUGIN_IDENTITY_MISMATCH": "Read plugin capabilities again before editing the replacement instance.",
-    "PLUGIN_UNSUPPORTED": "This plugin does not expose the requested host capability.",
-    "PLUGIN_OPERATION_NOT_FOUND": "The operation is no longer known; inspect current state before another edit.",
-    "WRITE_SCOPE_REQUIRED": "Start the host with a trusted --control-write-root directory.",
-    "WRITE_SCOPE_VIOLATION": "Choose an output inside the host's trusted write root.",
-    "PATH_OUTSIDE_WRITE_ROOT": "Choose an output inside the host's trusted write root.",
-    "FILE_EXISTS": "Choose a new destination, or explicitly allow overwriting.",
     "OPERATION_RESULT_UNKNOWN": "Do not automatically repeat this edit; query operation status or inspect current state.",
     "LEMON_NOT_CONNECTED": "Start Lemon Studio with its control socket enabled.",
     "LEMON_CONNECTION_LOST": "Reconnect to Lemon Studio before querying state.",
-    "PERMISSION_DENIED": "This connection needs the host's local edit permission.",
     "CONTROL_NOT_ALLOWED": "This connection needs the host's local edit permission.",
     "CONTROL_BUSY": "Wait for the current host operation and query its status before another edit.",
     "CONTROL_WRITE_ROOT_INVALID": "Start the host with an existing trusted output directory.",
@@ -105,7 +98,8 @@ async def invoke(client: LemonClient, method: str, *, mutation: bool = False,
     except LemonError as error:
         token = str(error).partition(":")[0]
         if token not in ERROR_HELP:
-            token = "CAPABILITY_UNAVAILABLE" if error.code == -32601 else "CONTROL_REQUEST_FAILED"
+            token = ("CAPABILITY_UNAVAILABLE" if error.code == -32601 else
+                     "CONTROL_NOT_ALLOWED" if error.code == -32001 else "CONTROL_REQUEST_FAILED")
         record("CONTROL_UNKNOWN" if token == "OPERATION_RESULT_UNKNOWN" else "CONTROL_FAILED")
         help_text = ERROR_HELP.get(token, "Check host capabilities and current state; do not blindly repeat edits.")
         raise LemonError(f"{token}: {help_text}", error.code) from None

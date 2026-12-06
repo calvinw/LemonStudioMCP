@@ -86,6 +86,8 @@ the tunnel when you are done.
 | `LEMON_PORT`, `LEMON_TOKEN` | | Use a local TCP port instead (the app prints the token) |
 | `LEMON_STUDIO_BIN` | `lemonstudio` on PATH | The app, for `lemon_launch` and `render_project` |
 | `LEMON_CLIENT_NAME` | `Claude` | The name on undo steps |
+| `OPENSTUDIO_USER_DIR` | Host platform settings folder | Shared host/MCP user boundary |
+| `LEMON_DIAGNOSTICS_DIR` | `<user folder>/Logs` | Absolute private directory for bounded safe events (Unix only) |
 
 To have every change confirmed in the app, start Lemon Studio with `--control-level propose` and ask Claude to use
 `propose_commands`.
@@ -109,10 +111,14 @@ Positions and lengths are in beats by default (`unit="ticks"` for raw ticks). No
 middle C.
 
 The extension tools require a matching host implementation. Start with capability discovery; an older
-host returns `CAPABILITY_UNAVAILABLE` while the legacy tools remain available. See
+host returns `CAPABILITY_UNAVAILABLE` while the legacy tools remain available. Bounded parameter reads
+check support before asking for parameters; they never fall back to an unbounded older API. See
 [plugin/Kontakt control](docs/PLUGIN_CONTROL.md)
 for the exact supported surface, queued edit/readback semantics, and trusted output directory setup.
 This does not provide arbitrary control of hidden Kontakt widgets or protected library scripts.
+The diagnostics and compatibility section in that guide describes the platform limits and changed
+launch/render responses. Windows can connect through `LEMON_PORT`; Unix filesystem event capture
+is unavailable there, and Windows execution has not been validated by the local test suite.
 
 
 ## Lemon Studio changes

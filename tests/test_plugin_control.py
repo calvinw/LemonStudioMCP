@@ -36,7 +36,8 @@ def test_default_read_is_bounded_and_preserves_controller_metadata():
                 "value_source": "controller", "metadata_cached": False}
     app, client = make_app(register_plugin_tools, {"params": expected})
     result = call(app, "lemon_plugin_params", owner=12)
-    assert client.calls == [("params", {"owner": 12, "offset": 0, "limit": 64})]
+    assert client.calls == [("plugin_capabilities", {"owner": 12}),
+                            ("params", {**IDENTITY, "offset": 0, "limit": 64})]
     assert result == expected
     assert "verified" not in result
 
@@ -46,20 +47,22 @@ def test_filtered_paging_uses_raw_cursor_and_preserves_identity():
     result = call(app, "lemon_plugin_params", **IDENTITY, offset=1000, limit=32,
                   query="Tone", named_only=True)
     assert result["next_offset"] == 1234
-    assert client.calls == [("params", {**IDENTITY, "offset": 1000, "limit": 32,
+    assert client.calls == [("plugin_capabilities", IDENTITY),
+                            ("params", {**IDENTITY, "offset": 1000, "limit": 32,
                                        "query": "Tone", "named_only": True})]
 
 
 def test_exact_id_read_does_not_send_pagination_defaults():
     app, client = make_app(register_plugin_tools)
     call(app, "lemon_plugin_params", **IDENTITY, ids=[9, 500])
-    assert client.calls == [("params", {**IDENTITY, "ids": [9, 500]})]
+    assert client.calls == [("plugin_capabilities", IDENTITY), ("params", {**IDENTITY, "ids": [9, 500]})]
 
 
-def test_explicit_metadata_refresh_is_forwarded_with_exact_ids():
+def test_explicit_metadata_refresh_restarts_bounded_discovery():
     app, client = make_app(register_plugin_tools)
-    call(app, "lemon_plugin_params", **IDENTITY, ids=[500], refresh=True)
-    assert client.calls == [("params", {**IDENTITY, "ids": [500], "refresh": True})]
+    call(app, "lemon_plugin_params", **IDENTITY, refresh=True)
+    assert client.calls == [("plugin_capabilities", IDENTITY),
+                            ("params", {**IDENTITY, "offset": 0, "limit": 64, "refresh": True})]
 
 
 @pytest.mark.parametrize("tool,method,arguments", [
@@ -74,13 +77,13 @@ def test_uncached_parameter_ids_require_discovery_without_retry(tool, method, ar
         call(app, tool, **IDENTITY, **arguments)
     assert "Read bounded parameter pages" in str(error.value)
     assert "CANARY_METADATA_PAYLOAD" not in str(error.value)
-    assert len(client.calls) == 1
+    assert len(client.calls) == (2 if method == "params" else 1)
 
 
 @pytest.mark.parametrize("invalid", [
     {"ids": []}, {"ids": list(range(129))}, {"ids": [2, 2]}, {"ids": [2], "limit": 2},
     {"ids": [2], "offset": 0}, {"ids": [2], "query": ""},
-    {"ids": [2], "named_only": False}, {"limit": 0}, {"limit": 129},
+    {"ids": [2], "named_only": False}, {"ids": [2], "refresh": True}, {"limit": 0}, {"limit": 129},
     {"offset": -1}, {"owner": True}, {"query": "x" * 201}, {"ids": [2**32]},
 ])
 def test_invalid_reads_never_reach_host(invalid):
@@ -180,14 +183,14 @@ def test_invalid_state_paths_are_rejected_without_local_file_io(path):
     assert client.calls == []
 
 
-@pytest.mark.parametrize("code", ["PLUGIN_BUSY_PLAYBACK", "PLUGIN_BUSY", "PLUGIN_IDENTITY_CHANGED"])
+@pytest.mark.parametrize("code", ["PLUGIN_BUSY_PLAYBACK", "PLUGIN_BUSY", "PLUGIN_INSTANCE_MISMATCH"])
 def test_host_rejections_keep_safe_reason_without_payload(code, tmp_path):
     canary = "CANARY_PLUGIN_PROJECT_CONTENT"
     app, client = make_app(register_plugin_tools, {"params": LemonError(f"{code}: {canary}", -32002)})
     with pytest.raises(ToolError) as error:
         call(app, "lemon_plugin_params", owner=12)
     assert code in str(error.value) and canary not in str(error.value)
-    assert len(client.calls) == 1
+    assert len(client.calls) == 2
     records = (tmp_path / "diagnostics" / "mcp-events.jsonl").read_text()
     assert canary not in records and "params" not in records
     assert "CONTROL_FAILED" in records
@@ -233,3 +236,29 @@ def test_failed_socket_connect_closes_created_socket(monkeypatch):
     with pytest.raises(LemonError, match="LEMON_NOT_CONNECTED"):
         client.call("plugin_capabilities", owner=12)
     sock.close.assert_called_once()
+
+
+def test_old_host_never_receives_an_unbounded_params_request():
+    app, client = make_app(register_plugin_tools, {
+        "plugin_capabilities": LemonError("unknown method", -32601),
+        "params": {"params": ["would enumerate every parameter"]},
+    })
+    with pytest.raises(ToolError, match="CAPABILITY_UNAVAILABLE"):
+        call(app, "lemon_plugin_params", owner=12)
+    assert client.calls == [("plugin_capabilities", {"owner": 12})]
+
+
+def test_incomplete_capabilities_do_not_allow_legacy_params_fallback():
+    app, client = make_app(register_plugin_tools, {"plugin_capabilities": IDENTITY})
+    with pytest.raises(ToolError, match="CAPABILITY_UNAVAILABLE"):
+        call(app, "lemon_plugin_params", owner=12)
+    assert client.calls == [("plugin_capabilities", {"owner": 12})]
+
+
+def test_permission_error_preserves_a_safe_actionable_reason():
+    app, _ = make_app(register_plugin_tools, {
+        "plugin_state_load": LemonError("CANARY_PERMISSION_PAYLOAD", -32001),
+    })
+    with pytest.raises(ToolError, match="CONTROL_NOT_ALLOWED") as error:
+        call(app, "lemon_plugin_state_load", **IDENTITY, path="/synthetic/preset.lemonstate")
+    assert "CANARY_PERMISSION_PAYLOAD" not in str(error.value)

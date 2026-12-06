@@ -8,11 +8,9 @@ Run with:
 from __future__ import annotations
 
 import argparse
-import logging
 import os
 import shutil
 import subprocess
-import sys
 import time
 from pathlib import Path
 from typing import Any, Literal
@@ -23,7 +21,6 @@ from .client import LemonClient, LemonError, socket_path
 from .plugin_control import register_plugin_tools
 
 from .safe_diagnostics import install, record
-install()
 
 client = LemonClient(name=os.environ.get("LEMON_CLIENT_NAME", "Claude"))
 
@@ -52,7 +49,7 @@ How the project works:
   while stopped. Guard edits with plugin_uid/instance; query operation status and read controller values after
   applying. A queued/applied operation does not verify sound. Hidden library controls may be unavailable.
 - Plugin state files require a trusted --control-write-root configured at host startup.
-If a call says Lemon Studio is not listening, call lemon_launch.
+If a call returns LEMON_NOT_CONNECTED, call lemon_launch.
 """
 
 
@@ -127,7 +124,7 @@ def build_app() -> MCPServer:
         except LemonError as e:
             if e.code != -32601:
                 raise
-            transport = {"available": False, "reason": "HEADLESS_EDIT_AND_RENDER_ONLY"}
+            transport = {"available": False, "reason": "TRANSPORT_UNAVAILABLE"}
         return {"socket": client.where, "hello": client.hello, "transport": transport}
 
     # ---- reading --------------------------------------------------------------------------------------------
@@ -469,6 +466,7 @@ def build_app() -> MCPServer:
 
 
 def main() -> None:
+    install()
     parser = argparse.ArgumentParser(description="Lemon Studio MCP server")
     parser.add_argument("--transport", choices=["stdio", "http"], default="stdio")
     parser.add_argument("--host", default="127.0.0.1", help="host for HTTP (0.0.0.0 for a tunnel)")
