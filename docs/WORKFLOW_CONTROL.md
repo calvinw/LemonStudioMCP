@@ -20,10 +20,19 @@ wrapper alone.
 | Choose an uncaptured hidden Kontakt kit/preset/tuning | Not supported generically | Capture a chosen state or use a host-exposed parameter if available |
 | Install/activate plugins or accept license dialogs | Not added by this change | Outside the DAW control interface |
 
+Earlier drum/bass note work, accents and alternating cymbals can be expressed with `write_notes`;
+channel mute/gain/pan and routing use `set_channel`, mixer tools and effect tools. For a temporary guitar
+mute during export, read and preserve the existing channel settings, then restore them afterward.
+`add_channel(sample=...)` and `load_sample` load audio into a sampler; they do not import a GarageBand
+project or automatically reconstruct its timeline. Existing generic edits do not unlock hidden Kontakt controls.
+
 ## Live export
 
 Stop playback and wait for queued plugin edits/state loads to finish before exporting or saving.
 The host refuses these operations while loading, exporting, or while plugin changes remain pending.
+Kontakt can continue loading samples after a state-load operation reports `applied`. An immediate render
+may therefore be silent or omit a silent stem. Allow loading to settle and validate a short render's audio
+before exporting the final result; neither operation status nor controller values prove sample readiness.
 Capability discovery exposes `estimated_render_bytes_limit`: the current host preflights a 512 MiB
 estimated render/seek workload budget. `EXPORT_SIZE_LIMIT` means to use a shorter or earlier range, or `split=false`.
 This conservative estimate is not a guarantee or hard cap on process RSS; loaded plugins and their

@@ -45,6 +45,8 @@ def register_workflow_tools(mcp: MCPServer, client: LemonClient) -> None:
 
         Requires stopped playback, no pending plugin edits, edit permission and an absolute
         .wav inside the host's trusted write root.
+        After Kontakt state recall, sample loading may outlast applied status; validate a short
+        audio render before the final export. Host acceptance does not imply sample readiness.
         pattern is required only in pattern mode and must be omitted in song mode.
         range_ticks is [start, end), in unsigned 32-bit project ticks.
         rate changes OUTPUT resampling; plugins continue running at the audio-device rate.
