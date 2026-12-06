@@ -86,6 +86,8 @@ the tunnel when you are done.
 | `LEMON_PORT`, `LEMON_TOKEN` | | Use a local TCP port instead (the app prints the token) |
 | `LEMON_STUDIO_BIN` | `lemonstudio` on PATH | The app, for `lemon_launch` and `render_project` |
 | `LEMON_CLIENT_NAME` | `Claude` | The name on undo steps |
+| `OPENSTUDIO_USER_DIR` | Host platform settings folder | Shared host/MCP user boundary |
+| `LEMON_DIAGNOSTICS_DIR` | `<user folder>/Logs` | Absolute private directory for bounded safe events (Unix only) |
 
 To have every change confirmed in the app, start Lemon Studio with `--control-level propose` and ask Claude to use
 `propose_commands`.
@@ -103,9 +105,21 @@ To have every change confirmed in the app, start Lemon Studio with `--control-le
 | Project | `set_tempo`, `set_time_signature`, `set_project_settings`, `save_project`, `render_project` |
 | Transport, view | `play`, `pause`, `stop`, `transport_status`, `select` (show a pattern and channel in the piano roll) |
 | Undo, raw | `undo`, `redo`, `apply_commands`, `propose_commands` |
+| Plugin control extensions | `lemon_plugin_capabilities`, `lemon_plugin_params`, `lemon_plugin_params_set`, `lemon_plugin_operation_status`, `lemon_plugin_state_save`, `lemon_plugin_state_load` |
+| Live workflow extensions | `lemon_workflow_capabilities`, `lemon_export_start`, `lemon_export_status`, `lemon_export_cancel`, `lemon_save_project`, `lemon_plugin_editor` |
 
 Positions and lengths are in beats by default (`unit="ticks"` for raw ticks). Note keys are MIDI numbers, 60 =
 middle C.
+
+The extension tools require a matching host implementation. Start with capability discovery; an older
+host returns `CAPABILITY_UNAVAILABLE` while the legacy tools remain available. Bounded parameter reads
+check support before asking for parameters; they never fall back to an unbounded older API. See
+[plugin/Kontakt control](docs/PLUGIN_CONTROL.md) and [live workflow control](docs/WORKFLOW_CONTROL.md)
+for the exact supported surface, queued edit/readback semantics, and trusted output directory setup.
+This does not provide arbitrary control of hidden Kontakt widgets or protected library scripts.
+The diagnostics and compatibility section in that guide describes the platform limits and changed
+launch/render responses. Windows can connect through `LEMON_PORT`; Unix filesystem event capture
+is unavailable there, and Windows execution has not been validated by the local test suite.
 
 
 ## Lemon Studio changes
@@ -125,13 +139,17 @@ upstream.
 
 ## Not yet
 
-What Lemon Studio's control plane doesn't offer yet: automation clips, markers, presets, channel envelopes, note
-fields beyond key/velocity/pan, rendering the open project without saving it first, and pushed change events (the
-`get_changes` tool polls).
+What Lemon Studio's control plane doesn't offer yet: automation clips, markers, channel envelopes, note
+fields beyond key/velocity/pan, and pushed change events (the `get_changes` tool polls). Without the host workflow
+extensions it also cannot render the open project without saving it first (see
+[docs/WORKFLOW_CONTROL.md](docs/WORKFLOW_CONTROL.md)).
 
 Found while using it:
 
-- **No presets.** Instrument sounds are picked by hand in each plugin's window.
+- **Plugin-internal choices.** The extensions can capture/recall whole plugin states and edit exposed host
+  parameters. Unexposed internal preset browsers, kit selectors and protected scripts still need a supported
+  plugin interface or an initial manual selection.
+- **Live export.** Available only with the matching host workflow extensions.
 
 ## Development
 
@@ -139,6 +157,18 @@ Found while using it:
 Lemon Studio change in detail, how the server is built, known gaps, and next steps.
 
 ## Tests
+
+Synthetic bridge tests do not need Lemon Studio, licensed plugins or user audio:
+
+```bash
+PYTHONPATH=src .venv/bin/python -m pytest -q
+```
+
+The stdio integration test uses a temporary local socket and an in-memory synthetic host. If a restricted
+test environment prohibits socket creation, run that test in an environment allowing local UNIX sockets.
+[Ten read-only discovery evaluations](docs/CONTROL_EVALUATIONS.xml) use tool schemas/descriptions only.
+
+Optional real-host tests:
 
 ```bash
 LEMON_STUDIO_BIN=/path/to/lemonstudio .venv/bin/pytest -v

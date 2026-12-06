@@ -18,6 +18,7 @@ import os
 import socket
 import threading
 from typing import Any
+from .safe_diagnostics import record
 
 from mcp.server.mcpserver.exceptions import ToolError
 
@@ -57,6 +58,7 @@ class LemonClient:
 
     # ---- connection -------------------------------------------------------------------------------------------
     def _connect(self) -> None:
+        s: socket.socket | None = None
         try:
             if self.port:
                 s = socket.create_connection(("127.0.0.1", self.port), timeout=TIMEOUT)
@@ -65,10 +67,10 @@ class LemonClient:
                 s.settimeout(TIMEOUT)
                 s.connect(self.path)
         except OSError as e:
-            raise LemonError(
-                f"Lemon Studio is not listening at {self.where} ({e.strerror or e}). Start it with "
-                f"`lemonstudio --control {self.path}` or use the lemon_launch tool."
-            ) from e
+            if s is not None:
+                s.close()
+            record("CONNECT_FAILED")
+            raise LemonError("LEMON_NOT_CONNECTED: start Lemon Studio with its launcher") from None
         self._sock, self._file = s, s.makefile("rw", encoding="utf-8", newline="\n")
         params: dict[str, Any] = {"name": self.name}
         if self.token:
@@ -103,6 +105,7 @@ class LemonClient:
             raise ConnectionResetError("Lemon Studio closed the connection")
         resp = json.loads(line)
         if "error" in resp:
+            record("RPC_FAILED")
             err = resp["error"]
             raise LemonError(err.get("message", "error"), err.get("code"))
         return resp.get("result")
@@ -118,8 +121,12 @@ class LemonClient:
                     return self._rpc(method, params)
                 except (OSError, ValueError) as e:
                     self.close()
+                    record("CONNECTION_LOST")
+                    if method not in {"hello", "state", "notes", "plugins", "params", "history", "events", "transport", "describe", "proposals",
+                                      "plugin_capabilities", "plugin_operation_status", "workflow_capabilities", "export_status"}:
+                        raise LemonError("OPERATION_RESULT_UNKNOWN: inspect project state before retrying") from None
                     if attempt == 1:
-                        raise LemonError(f"lost the connection to Lemon Studio at {self.where}: {e}") from e
+                        raise LemonError("LEMON_CONNECTION_LOST") from None
         raise AssertionError("unreachable")
 
     def apply(self, commands: list[dict[str, Any]], name: str | None = None) -> list[Any]:

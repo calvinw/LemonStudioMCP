@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Read-only evaluation: use MCP list_tools and each tool's schema/description.
+     No live project, plugin, file write, playback, or mutation is needed. Answers are
+     contracts exposed by the bridge, not claims about a particular installed plugin. -->
+<evaluation>
+  <qa_pair>
+    <question>Inspect the plugin read tool and guarded setter schemas. What is the maximum number of exact parameter IDs in a read and the maximum number of changes in one edit? Return read_limit,edit_limit.</question>
+    <answer>128,128</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Inspect plugin parameter discovery and mutation tools. Which two identity fields are required together with owner on parameter writes and state recall? Return their schema names alphabetically.</question>
+    <answer>instance,plugin_uid</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Inspect the parameter-read description and its optional pagination inputs. What page size is used when neither IDs nor an explicit limit is supplied, and does next_offset represent filtered results or raw plugin indices? Return size,kind using raw or filtered.</question>
+    <answer>64,raw</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Inspect the setter, operation-status and parameter-read tools. After a queued edit, which two tools should be called in sequence to observe host acceptance and then controller values? Return tool names separated by a comma.</question>
+    <answer>lemon_plugin_operation_status,lemon_plugin_params</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Compare plugin-state save and load descriptions. Which file extension is supported and which of the two operations is queued? Return extension,tool_name.</question>
+    <answer>.lemonstate,lemon_plugin_state_load</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Inspect export start/status. If the start response is lost before its numeric operation ID is known, which caller-supplied field can identify the status query, and how many identifiers must that query contain? Return field,count.</question>
+    <answer>request_id,1</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Compare workflow capability and export-start descriptions. Does the export rate change the plugin processing rate or resample output? Return the rate_semantics token stated in discovery.</question>
+    <answer>output_resample</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Inspect export-start input schema and mode rules. What is the maximum tick value, and which mode requires a pattern ID? Return maximum,mode.</question>
+    <answer>4294967295,pattern</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Inspect the export start/cancel/status descriptions. Does a failed publication necessarily mean no files were published, and which status field marks this exception? Return yes_or_no,field.</question>
+    <answer>no,partial</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Compare editor control and plugin capability descriptions. Does editor targeting imply arbitrary Kontakt internal clicking, and is a controller value a verification of rendered sound? Return two yes_or_no answers in order.</question>
+    <answer>no,no</answer>
+  </qa_pair>
+</evaluation>
