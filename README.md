@@ -106,6 +106,7 @@ To have every change confirmed in the app, start Lemon Studio with `--control-le
 | Transport, view | `play`, `pause`, `stop`, `transport_status`, `select` (show a pattern and channel in the piano roll) |
 | Undo, raw | `undo`, `redo`, `apply_commands`, `propose_commands` |
 | Plugin control extensions | `lemon_plugin_capabilities`, `lemon_plugin_params`, `lemon_plugin_params_set`, `lemon_plugin_operation_status`, `lemon_plugin_state_save`, `lemon_plugin_state_load` |
+| Live workflow extensions | `lemon_workflow_capabilities`, `lemon_export_start`, `lemon_export_status`, `lemon_export_cancel`, `lemon_save_project`, `lemon_plugin_editor` |
 
 Positions and lengths are in beats by default (`unit="ticks"` for raw ticks). Note keys are MIDI numbers, 60 =
 middle C.
@@ -113,7 +114,7 @@ middle C.
 The extension tools require a matching host implementation. Start with capability discovery; an older
 host returns `CAPABILITY_UNAVAILABLE` while the legacy tools remain available. Bounded parameter reads
 check support before asking for parameters; they never fall back to an unbounded older API. See
-[plugin/Kontakt control](docs/PLUGIN_CONTROL.md)
+[plugin/Kontakt control](docs/PLUGIN_CONTROL.md) and [live workflow control](docs/WORKFLOW_CONTROL.md)
 for the exact supported surface, queued edit/readback semantics, and trusted output directory setup.
 This does not provide arbitrary control of hidden Kontakt widgets or protected library scripts.
 The diagnostics and compatibility section in that guide describes the platform limits and changed
@@ -139,14 +140,14 @@ upstream.
 ## Not yet
 
 What the original control plane doesn't offer: automation clips, markers, channel envelopes, note
-fields beyond key/velocity/pan, rendering the open project without saving it first, and pushed change events (the
+fields beyond key/velocity/pan, and pushed change events (the
 `get_changes` tool polls).
 
 Found while using it:
 
 - **Plugin-internal choices.** The extensions can capture/recall whole plugin states and edit exposed host
   parameters. Unexposed internal preset browsers, kit selectors and protected scripts still need a supported
-  plugin interface or an initial manual selection.
+  plugin interface or an initial manual selection. Live GUI export is available only with the host extensions.
 
 ## Development
 
@@ -163,7 +164,7 @@ PYTHONPATH=src .venv/bin/python -m pytest -q
 
 The stdio integration test uses a temporary local socket and an in-memory synthetic host. If a restricted
 test environment prohibits socket creation, run that test in an environment allowing local UNIX sockets.
-[Read-only discovery evaluations](docs/CONTROL_EVALUATIONS.xml) use tool schemas/descriptions only.
+[Ten read-only discovery evaluations](docs/CONTROL_EVALUATIONS.xml) use tool schemas/descriptions only.
 
 Optional real-host tests:
 

@@ -15,6 +15,8 @@ from mcp.client.stdio import StdioServerParameters, stdio_client
 NEW_TOOLS = {
     "lemon_plugin_capabilities", "lemon_plugin_params", "lemon_plugin_params_set",
     "lemon_plugin_operation_status", "lemon_plugin_state_save", "lemon_plugin_state_load",
+    "lemon_workflow_capabilities", "lemon_export_start", "lemon_export_status",
+    "lemon_export_cancel", "lemon_save_project", "lemon_plugin_editor",
 }
 
 
@@ -57,6 +59,11 @@ def test_real_stdio_registration_and_socket_contract(tmp_path):
                             "plugin_operation_status": {**identity, "operation": operation, "status": "applied",
                                                         "error_code": None, "applied_count": 1,
                                                         "verification": "host_acceptance_only"},
+                            "workflow_capabilities": {"live_export": True, "scoped_writes": True,
+                                                      "rate_semantics": "output_resample", "operation_history": 64},
+                            "export_start": {"operation": 5, "request_id": "synthetic_mix", "status": "running", "progress": 0},
+                            "export_status": {"operation": 5, "request_id": "synthetic_mix", "status": "completed",
+                                              "progress": 1, "files": ["/synthetic/mix.wav"], "seconds": 1},
                         }.get(method, {})
                         response = {"jsonrpc": "2.0", "id": request["id"], "result": result}
                         if method == "params" and params.get("query") == "external-error":
@@ -110,6 +117,11 @@ def test_real_stdio_registration_and_socket_contract(tmp_path):
                 assert queued["status"] == "queued" and "verified" not in queued
                 status = await call("lemon_plugin_operation_status", operation=queued["operation"])
                 assert status["status"] == "applied" and status["verification"] == "host_acceptance_only"
+                assert (await call("lemon_workflow_capabilities"))["rate_semantics"] == "output_resample"
+                started = await call("lemon_export_start", request_id="synthetic_mix", path="/synthetic/mix.wav", mode="song")
+                assert started["status"] == "running"
+                completed = await call("lemon_export_status", request_id="synthetic_mix")
+                assert completed["status"] == "completed" and completed["files"] == ["/synthetic/mix.wav"]
                 invalid = await session.call_tool("lemon_plugin_params", {"owner": canary})
                 assert invalid.is_error
                 external = await session.call_tool("lemon_plugin_params", {"owner": 12, "query": "external-error"})
@@ -130,6 +142,7 @@ def test_real_stdio_registration_and_socket_contract(tmp_path):
         params_request = next(args for method, args in calls if method == "params")
         assert params_request == {**identity, "offset": 0, "limit": 64, "query": "Tone"}
         assert [method for method, _ in calls].count("plugin_params_set") == 1
+        assert [method for method, _ in calls].count("export_start") == 1
         events = (tmp_path / "diagnostics" / "mcp-events.jsonl").read_text()
         assert all(secret not in events for secret in ("Synthetic test", "vst3:synthetic", "/synthetic/", path, operation, canary))
         assert "CONTROL_REQUESTED" in events and "CONTROL_OBSERVED" in events

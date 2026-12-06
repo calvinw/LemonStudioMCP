@@ -19,6 +19,7 @@ from mcp.server.mcpserver import MCPServer
 
 from .client import LemonClient, LemonError, socket_path
 from .plugin_control import register_plugin_tools
+from .workflow_control import register_workflow_tools
 
 from .safe_diagnostics import install, record
 
@@ -48,7 +49,9 @@ How the project works:
 - For Kontakt and other plugins, discover lemon_plugin_capabilities, then use bounded lemon_plugin_params
   while stopped. Guard edits with plugin_uid/instance; query operation status and read controller values after
   applying. A queued/applied operation does not verify sound. Hidden library controls may be unavailable.
-- Plugin state files require a trusted --control-write-root configured at host startup.
+- Discover lemon_workflow_capabilities before live export, direct save or editor control. Prefer lemon_export_start
+  for the open GUI project, and keep its request_id to query lemon_export_status after a lost response.
+  Output files require a trusted --control-write-root configured at host startup.
 If a call returns LEMON_NOT_CONNECTED, call lemon_launch.
 """
 
@@ -83,6 +86,7 @@ def _binary() -> str | None:
 def build_app() -> MCPServer:
     mcp = MCPServer("lemon-studio", instructions=INSTRUCTIONS)
     register_plugin_tools(mcp, client)
+    register_workflow_tools(mcp, client)
 
     # ---- connection -----------------------------------------------------------------------------------------
     @mcp.tool()
@@ -437,8 +441,8 @@ def build_app() -> MCPServer:
     @mcp.tool()
     def render_project(project: str, out: str, seconds: float | None = None, rate: int | None = None,
                        builtin_only: bool = False) -> dict:
-        """Render a saved .flp project in a separate headless process. Headless third-party plugin
-        support may differ from the GUI.
+        """Render a saved .flp project in a separate headless process. Prefer lemon_export_start for
+        the open GUI project and loaded Kontakt libraries; headless plugin support may differ.
         Save first to render the current edits. Successful process exit alone does not verify audio quality."""
         exe = _binary()
         if not exe:

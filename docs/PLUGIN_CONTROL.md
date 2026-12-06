@@ -17,6 +17,7 @@ falls back to an older host's unbounded enumeration. Each read pins the observed
 | Check a queued edit | `lemon_plugin_operation_status` | `queued`, `applied` or `failed`, with `applied_count`; never an audio-quality verdict |
 | Capture a complete plugin preset | `lemon_plugin_state_save` | Private opaque `.lemonstate`, maximum 16 MiB payload, plugin identity and integrity envelope |
 | Recall a captured preset | `lemon_plugin_state_load` | Guarded, undoable queued state recall; status must be checked |
+| Open or close the selected plugin editor | `lemon_plugin_editor` | Host window targeting; see [workflow control](WORKFLOW_CONTROL.md) |
 | Load an arbitrary Kontakt library or choose an uncaptured internal snapshot | Unavailable unless exposed as a host parameter | No supported Lua bridge was demonstrated in the installed Kontakt 8 Player |
 | Change protected KSP internals, hidden kit choices, mic routing or tuning | Only if the library exposes the control as a host parameter | Do not infer an API from a visible Kontakt widget or guess normalized values |
 | Export Kontakt `.nki` / `.nksn` or licensed samples | Unavailable | `.lemonstate` is a host-state container, not a Kontakt file-format implementation |

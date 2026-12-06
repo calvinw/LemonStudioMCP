@@ -123,7 +123,7 @@ class LemonClient:
                     self.close()
                     record("CONNECTION_LOST")
                     if method not in {"hello", "state", "notes", "plugins", "params", "history", "events", "transport", "describe", "proposals",
-                                      "plugin_capabilities", "plugin_operation_status"}:
+                                      "plugin_capabilities", "plugin_operation_status", "workflow_capabilities", "export_status"}:
                         raise LemonError("OPERATION_RESULT_UNKNOWN: inspect project state before retrying") from None
                     if attempt == 1:
                         raise LemonError("LEMON_CONNECTION_LOST") from None
