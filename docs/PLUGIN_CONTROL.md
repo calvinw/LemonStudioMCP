@@ -121,9 +121,10 @@ Synthetic tests exercise schema bounds, raw-index pagination, identity propagati
 responses, no mutation retry, safe failure codes and a real MCP stdio/socket round trip. They do not stand in
 for a real-plugin sound-quality test. No licensed states, libraries, project files or audio are test fixtures.
 
-
 The writer follows the host's `OPENSTUDIO_USER_DIR`, or the platform's per-user settings directory,
-with `LEMON_DIAGNOSTICS_DIR` as an absolute override. It keeps at most two 256 KiB event files
+with `LEMON_DIAGNOSTICS_DIR` as an absolute override. At the default location it never creates the app's user
+folder: Lemon Studio moves old settings there only while that folder is missing, so logging starts once the app
+has created it. It keeps at most two 256 KiB event files
 (plus one bounded event per file), using a private directory and regular, single-link files. It never
 changes permissions on an existing directory or follows a log symlink. A non-private destination is
 refused. Filesystem logging is disabled when secure Unix no-follow, directory-relative opens are not
