@@ -138,6 +138,8 @@ def register_plugin_tools(mcp: MCPServer, client: LemonClient) -> None:
         Requires stopped playback/export and edit permission. Supply identity guards from a
         fresh capability read. Returns status=queued and operation; query operation status
         before reading parameters. The response does not claim the sound has been verified.
+        Applied means the native plugin accepted its state; Kontakt may still be loading samples.
+        Allow loading to settle and validate a short audio render before the final export.
         """
         return await invoke(client, "plugin_state_load", mutation=True, owner=owner,
                             path=absolute_file(path, (".lemonstate",)),

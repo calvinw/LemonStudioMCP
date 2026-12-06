@@ -53,7 +53,12 @@ automatically repeats it; inspect current state before deciding what to do next.
 
 State capture requires a trusted output directory configured in the **host startup** with
 `--control-write-root`. A tool argument cannot grant that permission. Both state tools require fresh identity
-guards in MCP, even though the underlying host permits optional guards. Save is synchronous; load is queued.
+guards in MCP. Save is synchronous; load is queued.
+
+An `applied` state load means the native plugin accepted the state, not that Kontakt finished loading its
+samples. In live validation, an immediate render omitted a still-silent drum stem; a later bounded render
+contained it. Allow loading to settle and validate a short audio render before the final export. The bridge
+does not expose a universal Kontakt sample-ready signal, and controller readback alone cannot prove readiness.
 
 ## Library profiles
 
