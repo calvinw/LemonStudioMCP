@@ -57,6 +57,17 @@ def test_platform_paths_match_the_host_without_home_fallback(tmp_path, monkeypat
     assert diag._folder() is None
 
 
+def test_default_location_never_creates_the_app_user_folder(tmp_path, monkeypatch):
+    monkeypatch.delenv('LEMON_DIAGNOSTICS_DIR', raising=False)
+    host = tmp_path / 'host'
+    monkeypatch.setenv('OPENSTUDIO_USER_DIR', str(host))
+    diag.record('STARTED')
+    assert not host.exists()
+    host.mkdir(mode=0o700)
+    diag.record('STARTED')
+    assert json.loads((host / 'Logs/mcp-events.jsonl').read_text())['error_code'] == 'STARTED'
+
+
 def test_existing_directory_permissions_are_never_changed(tmp_path, monkeypatch):
     directory = tmp_path / 'shared'
     directory.mkdir(mode=0o755)

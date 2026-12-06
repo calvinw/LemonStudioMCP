@@ -55,8 +55,9 @@ def record(code: str, status: int | None = None) -> None:
         return
     # Fail closed on platforms without the required no-follow, directory-relative opens.
     # In particular, chmod's Unix mode cannot establish a private Windows ACL.
-    if (os.name != "posix" or not hasattr(os, "O_NOFOLLOW")
-            or os.open not in os.supports_dir_fd or os.rename not in os.supports_dir_fd):
+    if (os.name != "posix" or not hasattr(os, "O_NOFOLLOW") or not hasattr(os, "O_DIRECTORY")
+            or os.open not in os.supports_dir_fd or os.rename not in os.supports_dir_fd
+            or os.stat not in os.supports_dir_fd or os.stat not in os.supports_follow_symlinks):
         return
     event = {"component": "mcp", "stage": "runtime", "error_code": code, "build": "local1"}
     if type(status) is int and -255 <= status <= 255:
@@ -67,7 +68,11 @@ def record(code: str, status: int | None = None) -> None:
             folder = _folder()
             if folder is None:
                 return
-            folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+            explicit = "LEMON_DIAGNOSTICS_DIR" in os.environ
+            # Never create the app's user folder: the app moves old settings there only while it is missing.
+            if not explicit and not folder.parent.is_dir():
+                return
+            folder.mkdir(parents=explicit, exist_ok=True, mode=0o700)
             directory = os.open(folder, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
             try:
                 if not _private(os.fstat(directory), directory=True):

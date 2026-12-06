@@ -32,7 +32,7 @@ def register_plugin_tools(mcp: MCPServer, client: LemonClient) -> None:
     async def lemon_plugin_capabilities(owner: UInt32) -> dict[str, Any]:
         """Inspect an instrument channel or effect-slot plugin before controlling it.
 
-        Returns plugin_uid, instance, parameter_count, params_max_limit, stopped_only,
+        Returns plugin_uid, instance, parameter_count, params_max_limit, value_source, stopped_only,
         state_format/state_max_bytes and lua_bridge. Keep the identity for guarded edits.
         Kontakt library internals that are not exposed as host parameters remain unavailable.
         """
