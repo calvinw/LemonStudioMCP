@@ -139,9 +139,9 @@ upstream.
 
 ## Not yet
 
-What the original control plane doesn't offer: automation clips, markers, channel envelopes, note
-fields beyond key/velocity/pan, and pushed change events (the
-`get_changes` tool polls).
+What Lemon Studio's control plane doesn't offer yet: automation clips, markers, channel envelopes, note
+fields beyond key/velocity/pan, and pushed change events (the `get_changes` tool polls). Without the host workflow
+extensions it also cannot render the open project without saving it first (see Live export below).
 
 Found while using it:
 
