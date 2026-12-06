@@ -48,9 +48,12 @@ def register_workflow_tools(mcp: MCPServer, client: LemonClient) -> None:
         After Kontakt state recall, sample loading may outlast applied status; validate a short
         audio render before the final export. Host acceptance does not imply sample readiness.
         pattern is required only in pattern mode and must be omitted in song mode.
-        range_ticks is [start, end), in unsigned 32-bit project ticks.
+        range_ticks is [start, end), in unsigned 32-bit project ticks. Use tail=cut for a strict
+        range: ring/wrap may render later playlist material during the current host's tail window.
         rate changes OUTPUT resampling; plugins continue running at the audio-device rate.
         Keep request_id: identical payloads reuse its record; changed payloads conflict.
+        Failed/cancelled records also keep their ID; an intentional retry needs a new request_id.
+        With split=true and split_master=false, no master WAV is produced; inspect files.
         Returns operation, request_id, status and progress. Completed includes output files;
         failed publication may include partial=true and files that were already published.
         This call never waits for completion. Poll lemon_export_status, including by request_id

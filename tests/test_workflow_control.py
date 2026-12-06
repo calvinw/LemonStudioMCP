@@ -123,7 +123,8 @@ def test_direct_save_and_editor_targeting_use_new_host_methods():
     ]
 
 
-@pytest.mark.parametrize("code", ["WRITE_SCOPE_REQUIRED", "REQUEST_ID_CONFLICT", "EXPORT_NOT_FOUND",
+@pytest.mark.parametrize("code", ["WRITE_ROOT_REQUIRED", "WRITE_TARGET_EXISTS", "WRITE_OUTSIDE_ROOT",
+                                  "INVALID_WORKFLOW_REQUEST", "INVALID_TRANSPORT_PARAMETER", "PLAYLIST_EMPTY", "REQUEST_ID_CONFLICT", "EXPORT_NOT_FOUND",
                                   "CONTROL_NOT_ALLOWED", "EXPORT_PUBLISH_FAILED", "EXPORT_SIZE_LIMIT"])
 def test_safe_workflow_errors_retain_actionable_codes_only(code, tmp_path):
     app, _ = make_app(register_workflow_tools, {"export_status": LemonError(f"{code}: CANARY_PATH", -32002)})

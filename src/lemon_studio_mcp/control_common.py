@@ -25,7 +25,7 @@ EDIT = ToolAnnotations(read_only_hint=False, destructive_hint=True,
 
 # Exact tokens only; never include the remainder of a host/library message.
 ERROR_HELP = {
-    "CAPABILITY_UNAVAILABLE": "Use a host with the guarded plugin control extensions.",
+    "CAPABILITY_UNAVAILABLE": "Use a host with the requested plugin or workflow control extensions.",
     "BAD_PARAMS": "Check the tool schema and use current IDs from the host.",
     "PLUGIN_BUSY_PLAYBACK": "Stop playback and wait for any export to finish before querying the plugin.",
     "PLUGIN_BUSY": "Wait until the plugin is idle, then read its status before sending another edit.",
@@ -38,6 +38,10 @@ ERROR_HELP = {
     "LEMON_NOT_CONNECTED": "Start Lemon Studio with its control socket enabled.",
     "LEMON_CONNECTION_LOST": "Reconnect to Lemon Studio before querying state.",
     "CONTROL_NOT_ALLOWED": "This connection needs the host's local edit permission.",
+    "INVALID_WORKFLOW_REQUEST": "Send a valid JSON-RPC request with a scalar request ID.",
+    "INVALID_TRANSPORT_REQUEST": "Send a valid JSON-RPC transport request with a scalar request ID.",
+    "INVALID_TRANSPORT_PARAMETER": "Check transport fields and current pattern/channel IDs.",
+    "PLAYLIST_EMPTY": "Place patterns in the playlist before starting song playback.",
     "INVALID_WORKFLOW_PARAMETER": "Check the workflow input schema and current project IDs.",
     "CONTROL_BUSY": "Wait for the current host operation and query its status before another edit.",
     "EXPORT_NOTHING_TO_RENDER": "Select a nonempty song or pattern and a valid tick range.",

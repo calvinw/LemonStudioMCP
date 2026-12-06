@@ -16,15 +16,15 @@ wrapper alone.
 | Render the open project using loaded plugin instances | `lemon_export_start` | GUI host, one active export, WAV output, trusted write root |
 | Check export progress or cancel | `lemon_export_status`, `lemon_export_cancel` | Cancellation is a request; completed encoding may win a late race |
 | Change audio device, driver, buffer size or microphone permission | Not added by this change | Device settings still require a supported host API or manual setup |
-| Import a GarageBand project natively | Not added by this change | Existing sample loading and MIDI note writing are not native GarageBand conversion |
+| Import another DAW's native project | Not added by this change | Sample loading and MIDI note writing do not convert a native project |
 | Choose an uncaptured hidden Kontakt kit/preset/tuning | Not supported generically | Capture a chosen state or use a host-exposed parameter if available |
 | Install/activate plugins or accept license dialogs | Not added by this change | Outside the DAW control interface |
 
-Earlier drum/bass note work, accents and alternating cymbals can be expressed with `write_notes`;
-channel mute/gain/pan and routing use `set_channel`, mixer tools and effect tools. For a temporary guitar
-mute during export, read and preserve the existing channel settings, then restore them afterward.
-`add_channel(sample=...)` and `load_sample` load audio into a sampler; they do not import a GarageBand
-project or automatically reconstruct its timeline. Existing generic edits do not unlock hidden Kontakt controls.
+Instrument notes and articulations use `write_notes`; channel mute/gain/pan and routing use
+`set_channel`, mixer tools and effect tools. When temporarily muting any channel during export, preserve
+its settings and restore them afterward. `add_channel(sample=...)` and `load_sample` load audio into a
+sampler; they do not import another DAW's native project or reconstruct its timeline. Existing generic
+edits do not unlock hidden plugin controls.
 
 ## Live export
 
@@ -41,12 +41,17 @@ sample libraries can allocate additional memory outside the estimate.
 `lemon_export_start` requires a caller-chosen `request_id` containing 1–64 ASCII letters, digits, `_` or `-`.
 Keep it until the export is reconciled. Identical request IDs and payloads return the original record; a
 changed payload yields `REQUEST_ID_CONFLICT`. The host retains 64 recent operation records, not a durable
-history across restarts.
+history across restarts. A failed or cancelled operation keeps its request ID; retrying the same
+request returns that record. Start an intentional replacement export with a new request ID.
 
 Inputs include an absolute lowercase `.wav` path; song or pattern mode; a pattern ID **only** for pattern
 mode; optional `[start, end)` ticks (unsigned 32-bit); cut/ring/wrap tail; numeric `24` or string `float32`
 depth; optional output rate 44100, 48000, 88200, 96000 or 192000; split, split-master, insert/master effects,
 HQ and overwrite flags. The default tail is ring, depth float32, split false and overwrite false.
+With a bounded range, ring/wrap tails may include material starting after `end` in the current host
+renderer. Use `tail="cut"` for a strict time window. A tail is not an isolated decay-only render.
+When `split=true` and `split_master=false`, the master WAV is intentionally omitted; use the returned
+`files` list as the actual output manifest. Silent stems may also be omitted.
 
 The output-rate option uses the host's existing **resampler**. Plugins continue processing at the audio
 device rate. It does not claim a full engine/device-rate change.
@@ -65,6 +70,14 @@ separate headless process, whose support for a loaded third-party instrument can
 Writes require a trusted `--control-write-root` configured at **host startup**, plus the connection's edit
 permission. No tool parameter can grant this permission. Overwriting an existing destination must be explicit.
 Paths are functional inputs and returned results; they are not logged as diagnostics.
+
+No-overwrite publication currently requires hard-link support in the destination filesystem; some
+external-drive formats and network shares do not support it. The host returns a publication/save failure
+instead of weakening the no-overwrite guarantee. Split overwrite replaces files produced by this export
+but leaves older stems with other names; the returned manifest lists only the new outputs. An abnormal
+exit can leave a private `.lemon-control-*` staging directory beside the destination. These directories
+are functional render/save intermediates, never diagnostic attachments, and are not automatically
+included in an export report.
 
 ## Verification
 

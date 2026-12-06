@@ -147,7 +147,8 @@ Found while using it:
 
 - **Plugin-internal choices.** The extensions can capture/recall whole plugin states and edit exposed host
   parameters. Unexposed internal preset browsers, kit selectors and protected scripts still need a supported
-  plugin interface or an initial manual selection. Live GUI export is available only with the host extensions.
+  plugin interface or an initial manual selection.
+- **Live export.** Available only with the matching host workflow extensions.
 
 ## Development
 
